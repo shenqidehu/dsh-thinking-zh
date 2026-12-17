@@ -1,6 +1,6 @@
 # dsh-thinking-zh
 
-让模型的**内部思考过程**（reasoning / thinking）使用简体中文。当前版本 **0.2.0**，支持 DSH 0.2.2-rc.3 起与 0.3.x（见 `package.json` 的 `engines.dsh`）。
+让模型的**内部思考过程**（reasoning / thinking）使用简体中文。当前版本 **0.2.1**，支持 DSH 0.2.2-rc.3 起与 0.3.x（见 `package.json` 的 `engines.dsh`）。
 
 ## 为什么需要两层
 
@@ -18,8 +18,9 @@
 ## DSH 0.3 适配
 
 - `ctx.systemPrompt.section({ name, order, text })` 在 0.3.0-rc.2 仍可用（`order` 排序、`complete` 在 waterfall 之后强制应用，与 0.2 行为一致）。
-- 每轮提醒使用 0.3 的 `agent/pre-step` 决策钩子：`ctx.on('agent/pre-step', async ({ signal }, next) => {...}, { prepend: true })`，与官方 `@deepseek-ai/dsh-latest-reminder` 同一模式；消息由 `@deepseek-ai/dsh-llm` 的 `createUserMessage` 生成。
-- 这两个包通过 `createRequire($DSH_INSTALL_DIR/package.json)` 解析，兼容 0.2 的 `app.asar` 与 0.3 的解包目录；解析不到时静默降级，只保留第一层，不影响插件加载。
+- 每轮提醒使用 0.3 的 `agent/pre-step` 决策钩子：`ctx.on('agent/pre-step', async ({ signal }, next) => {...}, { prepend: true })`，与官方 `@deepseek-ai/dsh-latest-reminder` 同一模式。
+- 消息由插件自己构造（`structuredClone` + `randomUUID` + 深冻结，等价于 `@deepseek-ai/dsh-llm` 的 `createUserMessage`），**不依赖任何环境变量或外部包**。
+- **v0.2.1 修复**：v0.2.0 曾通过 `process.env.DSH_INSTALL_DIR` 解析 `@deepseek-ai/dsh-llm`，但 Host 主进程没有该环境变量（它只由 `dsh-shell-env` 注入到工具子进程），导致 `createUserMessage` 为 null、整个 `agent/pre-step` 提醒从未注册 —— 重启后表现为「完全失效」。v0.2.1 去掉了这条依赖。
 - `engines.dsh: "^0.2.2-rc.3 || ^0.3.0-rc.2"`（注意：`>=0.2.2-rc.3 <0.4.0` 这种写法按 semver prerelease 规则匹配不到 `0.3.0-rc.2`）。
 
 ## 挂载

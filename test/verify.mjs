@@ -111,6 +111,23 @@ async function main() {
     check('已中止的步骤不追加', aborted.messages.length === 1, 'len=' + aborted.messages.length)
   }
 
+  // ---- 2c. 模拟 Host 进程:没有 DSH_INSTALL_DIR 环境变量时仍要注册提醒 ----
+  const savedInstall = process.env.DSH_INSTALL_DIR
+  try {
+    delete process.env.DSH_INSTALL_DIR
+    const fresh = await import(pathToFileURL(PLUGIN_FILE).href + '?noenv=' + Date.now())
+    let captured2 = null
+    const handlers2 = []
+    fresh.apply({
+      systemPrompt: { section: (section) => { captured2 = section } },
+      on: (event, fn) => { handlers2.push(event); return () => {} },
+    })
+    check('无 DSH_INSTALL_DIR 仍注册 agent/pre-step', handlers2.includes('agent/pre-step'), handlers2.join(','))
+    check('无 DSH_INSTALL_DIR 仍注册 section', captured2 !== null && captured2.name === SECTION_NAME, String(captured2 && captured2.name))
+  } finally {
+    if (savedInstall !== undefined) process.env.DSH_INSTALL_DIR = savedInstall
+  }
+
   // ---- 3. 真实 assemble + renderPrompt ----
   const { Context } = req('@deepseek-ai/cordis')
   let spPath

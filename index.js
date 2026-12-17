@@ -1,7 +1,7 @@
 /* ============================================================================
- * dsh-thinking-zh v0.2.0 — 让模型的思考过程(reasoning / thinking)使用简体中文
+ * dsh-thinking-zh v0.2.1 — 让模型的思考过程(reasoning / thinking)使用简体中文
  * ----------------------------------------------------------------------------
- * 双层注入,分别堵住「偶尔失效」的两类原因:
+ * 双层注入:
  *
  * 1) 系统提示段(全局静态 section,order 10300,排在 first-party 之后)
  *    - 对非 complete 模式的 preset(standard / ptc / minimal / cordis 等)生效。
@@ -15,14 +15,14 @@
  *      b) 模型在长会话 / 英文任务里偶尔忘记 system prompt 的约束 —— 每轮重新提醒。
  *    - 只在有新输入时追加,工具结果步骤不追加;追加型,不破坏已有前缀缓存。
  *
- * 兼容:DSH 0.2.2-rc.3 起 与 0.3.x(见 package.json engines.dsh)。
- * 第 2 层依赖 @deepseek-ai/dsh-llm 的 createUserMessage;解析不到时静默降级,
- * 只保留第 1 层,不影响插件加载。
+ * v0.2.1 修复:0.2.0 通过 process.env.DSH_INSTALL_DIR 解析 @deepseek-ai/dsh-llm 的
+ * createUserMessage,但 Host 主进程没有这个环境变量(它只由 dsh-shell-env 注入到
+ * 工具子进程),导致 createUserMessage 为 null、整个 pre-step 提醒从未注册 ——
+ * 表现为「重启后完全失效」。现在改为自己构造 user 消息(等价于 createUserMessage:
+ * structuredClone + randomUUID + deepFreeze),不依赖任何环境变量或外部包。
  * ========================================================================== */
 
-import path from 'node:path'
-import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { randomUUID } from 'node:crypto'
 
 export const name = 'dsh-thinking-zh'
 
@@ -40,22 +40,17 @@ const TEXT = `## 思考语言
 const REMINDER_KIND = 'thinking-zh'
 const REMINDER_TEXT = '思考语言提醒:你的内部思考过程(reasoning / thinking)必须始终使用简体中文;代码、命令、标识符、文件路径、日志与引用原文保持原样。回答语言不变。'
 
-let createUserMessage = null
-try {
-  const installDir = process.env.DSH_INSTALL_DIR
-  if (installDir) {
-    const req = createRequire(path.join(installDir, 'package.json'))
-    const llmPath = req.resolve('@deepseek-ai/dsh-llm')
-    const llm = await import(pathToFileURL(llmPath).href)
-    if (typeof llm.createUserMessage === 'function') createUserMessage = llm.createUserMessage
+function deepFreeze(value) {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const key of Object.keys(value)) deepFreeze(value[key])
   }
-} catch (error) {
-  console.warn('[dsh-thinking-zh] 每轮提醒不可用(仅保留系统提示段): ' + (error && error.message ? error.message : error))
+  return value
 }
 
-function isNewInput(message) {
-  const kind = message && message.source && message.source.kind
-  return kind === 'user' || kind === 'agent-message'
+/** 等价于 @deepseek-ai/dsh-llm 的 createUserMessage:不依赖 Host 环境变量。 */
+function createUserMessage(input) {
+  return deepFreeze({ ...structuredClone(input), role: 'user', id: randomUUID() })
 }
 
 function reminderMessage() {
@@ -65,6 +60,11 @@ function reminderMessage() {
   })
 }
 
+function isNewInput(message) {
+  const kind = message && message.source && message.source.kind
+  return kind === 'user' || kind === 'agent-message'
+}
+
 export function apply(ctx) {
   ctx.systemPrompt.section({
     name: SECTION_NAME,
@@ -72,7 +72,7 @@ export function apply(ctx) {
     text: TEXT,
   })
 
-  if (createUserMessage === null || typeof ctx.on !== 'function') return
+  if (typeof ctx.on !== 'function') return
 
   ctx.on('agent/pre-step', async ({ signal }, next) => {
     const decision = await next()

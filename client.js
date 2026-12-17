@@ -38,9 +38,9 @@ window.__ModuleLoader__.load({
     var REMINDER_KIND = 'thinking-zh'
     var REMINDER_TEXT = '思考语言提醒:你的内部思考过程(reasoning / thinking)必须始终使用简体中文;代码、命令、标识符、文件路径、日志与引用原文保持原样。回答语言不变。'
 
-    // 版本号来源：D:\Deepseek\plugins\dsh-thinking-zh\package.json 的 version 字段（0.2.0）。
+    // 版本号来源：D:\Deepseek\plugins\dsh-thinking-zh\package.json 的 version 字段（0.2.1）。
     // 浏览器半侧拿不到 Host 模块的常量，所以这里写死并注明来源。
-    var PLUGIN_VERSION = '0.2.0'
+    var PLUGIN_VERSION = '0.2.1'
 
     /* ── CSS ─────────────────────────────────────────────────────────────── */
     var CSS = [
@@ -134,7 +134,7 @@ window.__ModuleLoader__.load({
             meta('消息来源', REMINDER_KIND),
             meta('触发时机', '有用户输入或子代理消息的步骤'),
             meta('载体', 'user 消息里的 <system-reminder>'),
-            meta('依赖', 'agent/pre-step + @deepseek-ai/dsh-llm')
+            meta('依赖', 'agent/pre-step（纯 Host，不依赖额外包）')
           ),
           h('pre', { className: '__tz_prompt' }, '<system-reminder>\n' + REMINDER_TEXT + '\n</system-reminder>'),
           h('div', { className: '__tz_hint' },
