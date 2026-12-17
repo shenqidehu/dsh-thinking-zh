@@ -36,6 +36,8 @@ const profileReq = createRequire(path.join(DSH_PROFILE_DIR, 'package.json'))
 const PLUGIN_FILE = 'D:/Deepseek/plugins/dsh-thinking-zh/index.js'
 const SECTION_NAME = 'deployment:thinking-language'
 const SECTION_ORDER = 10300
+const HEAD_SECTION_NAME = 'deployment:thinking-language-head'
+const HEAD_SECTION_ORDER = 50
 const TAIL = '回答仍跟随用户当前使用的语言。'
 const MUSTACHE = '{{'
 
@@ -67,19 +69,24 @@ async function main() {
   check('插件导出 apply', typeof plugin.apply === 'function', typeof plugin.apply)
 
   let captured = null
+  const sections = []
   const handlers = []
   const fakeCtx = {
-    systemPrompt: { section: (section) => { captured = section } },
+    systemPrompt: { section: (section) => { sections.push(section); captured = section } },
     on: (event, fn, options) => { handlers.push({ event, fn, options }); return () => {} },
   }
   plugin.apply(fakeCtx)
-  check('apply 注册了 section', captured !== null)
-  if (captured !== null) {
-    check('section 名称', captured.name === SECTION_NAME, String(captured.name))
-    check('section order = ' + SECTION_ORDER, captured.order === SECTION_ORDER, String(captured.order))
-    check('section 文本含「简体中文」', captured.text.includes('简体中文'), '')
-    check('section 文本无未转义双花括号', !captured.text.includes(MUSTACHE), '')
+  const tailSection = sections.find((s) => s.name === SECTION_NAME)
+  const headSection = sections.find((s) => s.name === HEAD_SECTION_NAME)
+  check('apply 注册了 2 个 section', sections.length === 2, 'count=' + sections.length)
+  check('section 名称', tailSection !== undefined, sections.map((s) => s.name).join(','))
+  if (tailSection !== undefined) {
+    check('section order = ' + SECTION_ORDER, tailSection.order === SECTION_ORDER, String(tailSection.order))
+    check('section 文本含「简体中文」', tailSection.text.includes('简体中文'), '')
+    check('section 文本无未转义双花括号', !tailSection.text.includes(MUSTACHE), '')
+    check('末尾段含英文硬性要求', tailSection.text.includes('MUST be written entirely in Simplified Chinese'), '')
   }
+  check('开头段存在且 order = ' + HEAD_SECTION_ORDER, headSection !== undefined && headSection.order === HEAD_SECTION_ORDER, headSection ? String(headSection.order) : 'missing')
 
   // ---- 2b. 每轮提醒(agent/pre-step) ----
   const preStep = handlers.find((h) => h.event === 'agent/pre-step')
@@ -92,7 +99,7 @@ async function main() {
     const added = out.messages[1]
     const text = added && added.content && added.content[0] ? added.content[0].text : ''
     check('提醒为 user 角色', added && added.role === 'user', String(added && added.role))
-    check('提醒含「思考语言提醒」与「简体中文」', text.includes('思考语言提醒') && text.includes('简体中文'), text.slice(0, 40))
+    check('提醒含「硬性要求」与「简体中文」', text.includes('硬性要求') && text.includes('简体中文'), text.slice(0, 40))
     check('提醒 source.kind = thinking-zh', added && added.source && added.source.kind === 'thinking-zh', String(added && added.source && added.source.kind))
 
     const agentDecision = { kind: 'enter', messages: [{ role: 'user', source: { kind: 'agent-message' }, content: [] }] }
@@ -151,6 +158,7 @@ async function main() {
   check('assemble 含该 section', assembly.sections.some((section) => section.name === SECTION_NAME),
     assembly.sections.map((section) => section.name).join(','))
   check('renderPrompt 含「## 思考语言」', rendered.includes('## 思考语言'), '')
+  check('开头段渲染在末尾段之前', rendered.indexOf('CRITICAL: Your reasoning MUST be in Simplified Chinese') >= 0 && rendered.indexOf('CRITICAL: Your reasoning MUST be in Simplified Chinese') < rendered.indexOf('## 思考语言(硬性要求)'), '')
   check('该段渲染在末尾', rendered.trimEnd().endsWith(TAIL), JSON.stringify(rendered.trimEnd().slice(-40)))
 }
 

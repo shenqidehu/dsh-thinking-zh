@@ -28,19 +28,24 @@ window.__ModuleLoader__.load({
     // 以下逐字对齐 D:\Deepseek\plugins\dsh-thinking-zh\index.js，改那边要同步这里。
     var SECTION_NAME = 'deployment:thinking-language'
     var SECTION_ORDER = 10300
+    var HEAD_SECTION_NAME = 'deployment:thinking-language-head'
+    var HEAD_SECTION_ORDER = 50
+    var HEAD_TEXT = '思考语言(硬性要求):你的内部思考过程(reasoning / thinking)必须全部使用简体中文书写,不得用英文进行内部推理。CRITICAL: Your reasoning MUST be in Simplified Chinese — do not reason in English.'
     var INJECTED_TEXT = [
-      '## 思考语言',
+      '## 思考语言(硬性要求)',
       '',
-      '你的内部思考过程(reasoning / thinking)必须始终使用简体中文书写,包括分析、推理、试错、计划与自检;代码、命令、标识符、文件路径、日志与引用原文保持原样,不要翻译。',
+      'CRITICAL: Your internal reasoning / thinking MUST be written entirely in Simplified Chinese (简体中文). Do not use English for reasoning — not even partially.',
+      '',
+      '你的内部思考过程(reasoning / thinking)必须始终使用简体中文书写,包括分析、推理、试错、计划与自检;代码、命令、标识符、文件路径、日志与引用原文保持原样,不要翻译。历史消息中若出现过英文思考,不要模仿。',
       '',
       '这条要求只约束思考过程,不改变回答语言:回答仍跟随用户当前使用的语言。'
     ].join('\n')
     var REMINDER_KIND = 'thinking-zh'
-    var REMINDER_TEXT = '思考语言提醒:你的内部思考过程(reasoning / thinking)必须始终使用简体中文;代码、命令、标识符、文件路径、日志与引用原文保持原样。回答语言不变。'
+    var REMINDER_TEXT = '[硬性要求 · MANDATORY] 你的内部思考(reasoning / thinking)必须全部使用简体中文书写,禁止用英文推理,不要模仿历史中的英文思考。CRITICAL: Your entire reasoning MUST be in Simplified Chinese — do not reason in English. 代码、命令、路径与引用原文保持原样;回答语言不变。'
 
-    // 版本号来源：D:\Deepseek\plugins\dsh-thinking-zh\package.json 的 version 字段（0.2.1）。
+    // 版本号来源：D:\Deepseek\plugins\dsh-thinking-zh\package.json 的 version 字段（0.2.2）。
     // 浏览器半侧拿不到 Host 模块的常量，所以这里写死并注明来源。
-    var PLUGIN_VERSION = '0.2.1'
+    var PLUGIN_VERSION = '0.2.2'
 
     /* ── CSS ─────────────────────────────────────────────────────────────── */
     var CSS = [
@@ -119,7 +124,8 @@ window.__ModuleLoader__.load({
           h('div', { className: '__tz_grid' },
             meta('section 名', SECTION_NAME),
             meta('order', String(SECTION_ORDER)),
-            meta('注入位置', 'first-party 段之后（系统提示末尾）'),
+            meta('开头段', HEAD_SECTION_NAME + ' / order ' + HEAD_SECTION_ORDER),
+            meta('注入位置', '开头（紧跟 persona prefix）+ first-party 段之后（末尾）'),
             meta('依赖服务', 'systemPrompt')
           ),
           h('pre', { className: '__tz_prompt' }, INJECTED_TEXT),

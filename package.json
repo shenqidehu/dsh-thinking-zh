@@ -1,6 +1,6 @@
 {
   "name": "dsh-thinking-zh",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "让模型的思考过程(reasoning)使用简体中文:系统提示段 + 每轮提醒,支持 DSH 0.2.2-rc.3 与 0.3.x",
   "type": "module",
   "main": "index.js",
